@@ -3,10 +3,19 @@ import { DEFAULT_SETTINGS, sanitizeSettings, type Settings } from '../lib/theory
 
 const STORAGE_KEY = 'guitar:settings'
 
+/** Settings shape as saved before `muteNonScale` was renamed to `hideNonScale`. */
+type LegacySettings = Partial<Settings> & { muteNonScale?: boolean }
+
 function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) return sanitizeSettings(JSON.parse(raw) as Partial<Settings>)
+    if (raw) {
+      const stored: LegacySettings = JSON.parse(raw)
+      if (stored.hideNonScale === undefined && typeof stored.muteNonScale === 'boolean') {
+        stored.hideNonScale = stored.muteNonScale
+      }
+      return sanitizeSettings(stored)
+    }
   } catch {
     // ignore malformed storage
   }

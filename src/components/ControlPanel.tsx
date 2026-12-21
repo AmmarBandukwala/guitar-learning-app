@@ -147,8 +147,8 @@ export default function ControlPanel({ settings, onChange, onReset }: Props) {
         <label className="switch">
           <input
             type="checkbox"
-            checked={settings.muteNonScale}
-            onChange={(e) => onChange({ muteNonScale: e.target.checked })}
+            checked={settings.hideNonScale}
+            onChange={(e) => onChange({ hideNonScale: e.target.checked })}
           />
           Hide non-scale
         </label>

@@ -44,13 +44,13 @@ export default function App() {
           model={model}
           handed={settings.handed}
           useFlats={settings.useFlats}
-          muteNonScale={settings.muteNonScale}
+          hideNonScale={settings.hideNonScale}
           soundEnabled={settings.sound}
           onPlay={playNote}
         />
         <ScaleLegend
           noteNames={noteNames}
-          showNonScale={!settings.muteNonScale}
+          showNonScale={!settings.hideNonScale}
           soundEnabled={settings.sound}
         />
       </main>

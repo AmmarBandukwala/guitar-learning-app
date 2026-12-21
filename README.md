@@ -9,7 +9,7 @@ The panel in the middle is the **solo generator**: it writes a playable phrase a
 ## Features
 
 - **Fretboard view** — render 12, 15, or 24 frets starting from any position, with position markers, open-string labels, and right- or left-handed layout.
-- **Scales & modes** — 40+ scales across the major/minor families, modes of major, harmonic minor, and melodic minor, pentatonics, blues, symmetric, and exotic categories.
+- **Scales & modes** — 40 scales across the major/minor families, modes of major, harmonic minor, and melodic minor, pentatonics, blues, symmetric, and exotic categories.
 - **Tunings** — 14 options from Standard and Drop C to Open G, DADGAD, and 7- and 8-string sets.
 - **Note coloring** — root, in-scale, and non-scale notes are color-coded; non-scale notes can be hidden entirely.
 - **Note names** — sharp or flat spelling throughout.
@@ -52,6 +52,7 @@ src/
     theory/       # Pure TypeScript, no React: note spelling, scale library,
                   # tunings, settings validation, fretboard model, solo + tab
     audio.ts      # Web Audio pluck synth
+    audioContext.ts # shared AudioContext resolution
     soloAudio.ts  # Sequenced solo playback
 test/             # Unit tests for tuning, fret and tab logic
 docs/             # Generated screenshot assets

@@ -20,20 +20,18 @@ export const TUNINGS: Tuning[] = [
   { id: 'dadgad', name: 'DADGAD \u2014 D A D G A D', strings: [2, 9, 2, 7, 9, 2] },
   { id: '7std', name: '7-String \u2014 A E A D G B E', strings: [9, 4, 9, 2, 7, 11, 4] },
   { id: '7dropped', name: '7-String Dropped \u2014 D A D G B E A', strings: [2, 9, 2, 7, 11, 4, 9] },
-  { id: '8std', name: '8-String \u2014 E A D G C E A', strings: [4, 9, 2, 7, 0, 4, 9, 4] },
+  { id: '8std', name: '8-String \u2014 E A D G C E A E', strings: [4, 9, 2, 7, 0, 4, 9, 4] },
 ]
 
 export function getTuning(id: string): Tuning {
   return TUNINGS.find((t) => t.id === id) ?? TUNINGS[0]
 }
 
-// `strings` only stores pitch classes, which is not enough to know where a note
-// actually sits on the neck: the low E and the high E are both class 4 but 24
-// frets apart. These helpers recover the absolute open-string MIDI numbers.
-
-// The thinnest string of a guitar sits around E4 (MIDI 64). Anchoring there and
-// walking downwards reproduces real register for every tuning in the list,
-// including 7- and 8-string necks, without hardcoding per tuning.
+// `strings` stores pitch classes only, which cannot say *where* a note sits on
+// the neck (low E and high E are both class 4). These helpers recover the
+// absolute open-string MIDI numbers: the thinnest string is anchored near E4
+// (MIDI 64) and each thicker string takes the next lower note of its own pitch
+// class, which reproduces real register for every tuning in the list.
 const HIGHEST_STRING_ANCHOR = 64
 
 function pitchClass(value: number): number {

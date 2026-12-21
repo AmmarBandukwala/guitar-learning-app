@@ -4,7 +4,15 @@ import type { GeneratedSolo } from '../lib/theory/solo'
 
 export function useSoloPlayer() {
   const playerRef = useRef<ReturnType<typeof createSoloPlayer> | null>(null)
+  const autoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [isPlaying, setIsPlaying] = useState(false)
+
+  const clearAutoStop = useCallback(() => {
+    if (autoStopRef.current !== null) {
+      clearTimeout(autoStopRef.current)
+      autoStopRef.current = null
+    }
+  }, [])
 
   const playSolo = useCallback((solo: GeneratedSolo, tempo: number) => {
     if (!playerRef.current) {
@@ -21,26 +29,30 @@ export function useSoloPlayer() {
     playerRef.current.play(sequences, tempo)
     setIsPlaying(true)
 
-    // Calculate duration for auto-stop UI
-    const lastNote = solo.notes[solo.notes.length - 1]
-    const totalSeconds = ((lastNote.delay + lastNote.duration) * (60 / tempo)) + 0.5
-    const timer = setTimeout(() => setIsPlaying(false), totalSeconds * 1000)
-
-    return () => {
-      clearTimeout(timer)
-      playerRef.current?.stop()
+    // Flip the UI back to "stopped" when the last note's tail has rung out.
+    clearAutoStop()
+    const lastNote = solo.notes.at(-1)
+    const totalSeconds = lastNote
+      ? (lastNote.delay + lastNote.duration) * (60 / tempo) + 0.5
+      : 0
+    autoStopRef.current = setTimeout(() => {
+      autoStopRef.current = null
       setIsPlaying(false)
-    }
-  }, [])
+    }, totalSeconds * 1000)
+  }, [clearAutoStop])
 
   const stop = useCallback(() => {
+    clearAutoStop()
     playerRef.current?.stop()
     setIsPlaying(false)
-  }, [])
+  }, [clearAutoStop])
 
   useEffect(() => {
-    return () => playerRef.current?.dispose()
-  }, [])
+    return () => {
+      clearAutoStop()
+      playerRef.current?.dispose()
+    }
+  }, [clearAutoStop])
 
   return { playSolo, stop, isPlaying }
 }

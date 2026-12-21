@@ -1,6 +1,9 @@
 // Solo playback engine: sequences notes through Web Audio with guitar-like timbre.
 
+import { resolveAudioContext } from './audioContext'
+
 export interface SoloPlayer {
+  /** Schedule the whole solo at `tempo` BPM; a no-op for an empty note list. */
   play(soloNotes: SoloNoteSequence[], tempo: number): void
   stop(): void
   dispose(): void
@@ -13,16 +16,9 @@ export interface SoloNoteSequence {
   delay: number
 }
 
-function resolveAudioContext(): typeof AudioContext | undefined {
-  if (typeof window.AudioContext !== 'undefined') return window.AudioContext
-  return (window as unknown as { webkitAudioContext?: typeof AudioContext })
-    .webkitAudioContext
-}
-
 export function createSoloPlayer(): SoloPlayer {
   let ctx: AudioContext | null = null
   let scheduledNodes: { osc: OscillatorNode; gain: GainNode }[] = []
-  let timeoutIds: number[] = []
 
   function getCtx(): AudioContext {
     if (!ctx) {
@@ -30,7 +26,7 @@ export function createSoloPlayer(): SoloPlayer {
       if (!Ctor) throw new Error('Web Audio API not available')
       ctx = new Ctor()
     }
-    if (ctx.state === 'suspended') ctx.resume()
+    if (ctx.state === 'suspended') void ctx.resume()
     return ctx
   }
 
@@ -46,11 +42,11 @@ export function createSoloPlayer(): SoloPlayer {
     const startTime = audioCtx.currentTime + delayBeats * secondsPerBeat
     const durationSeconds = durationBeats * secondsPerBeat
 
-    // MIDI number for frequency calculation
+    // MIDI convention shared with the tab generator: octave * 12 + semitone.
     const midi = octave * 12 + semitone
     const freq = 440 * Math.pow(2, (midi - 69) / 12)
 
-    // Guitar-like synthesis: mix of triangle + saw for body
+    // Guitar-like body: triangle plus a slightly detuned saw underneath.
     const osc1 = audioCtx.createOscillator()
     const osc2 = audioCtx.createOscillator()
     const gain1 = audioCtx.createGain()
@@ -61,14 +57,12 @@ export function createSoloPlayer(): SoloPlayer {
     osc2.type = 'sawtooth'
     osc1.frequency.setValueAtTime(freq, startTime)
     osc2.frequency.setValueAtTime(freq, startTime)
-
-    // Slight detune for richness
     osc2.detune.setValueAtTime(3, startTime)
 
     gain1.gain.setValueAtTime(0.25, startTime)
     gain2.gain.setValueAtTime(0.08, startTime)
 
-    // Amp envelope: fast attack, quick decay, sustain, release
+    // Amp envelope: fast attack, quick decay to sustain, release at the end.
     masterGain.gain.setValueAtTime(0, startTime)
     masterGain.gain.linearRampToValueAtTime(0.4, startTime + 0.005)
     masterGain.gain.exponentialRampToValueAtTime(0.2, startTime + durationSeconds * 0.3)
@@ -94,6 +88,7 @@ export function createSoloPlayer(): SoloPlayer {
   return {
     play(soloNotes, tempo) {
       this.stop()
+      if (soloNotes.length === 0) return
       const audioCtx = getCtx()
 
       for (const note of soloNotes) {
@@ -106,14 +101,6 @@ export function createSoloPlayer(): SoloPlayer {
           tempo,
         )
       }
-
-      // Calculate total duration for cleanup
-      const lastNote = soloNotes[soloNotes.length - 1]
-      const totalDuration = (lastNote.delay + lastNote.duration) * (60 / tempo) + 0.5
-      const timeoutId = setTimeout(() => {
-        timeoutIds = timeoutIds.filter((id) => id !== timeoutId)
-      }, totalDuration * 1000)
-      timeoutIds.push(timeoutId)
     },
 
     stop() {
@@ -127,15 +114,11 @@ export function createSoloPlayer(): SoloPlayer {
         }
       }
       scheduledNodes = []
-      for (const id of timeoutIds) {
-        clearTimeout(id)
-      }
-      timeoutIds = []
     },
 
     dispose() {
       this.stop()
-      ctx?.close()
+      void ctx?.close()
       ctx = null
     },
   }

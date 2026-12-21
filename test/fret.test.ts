@@ -1,5 +1,5 @@
-// Fret calculation regressions. These are the cases the modulo version got wrong.
-// Run with: npm test
+// Fret calculation: every returned position must be a real, physically
+// correct spot on the neck. Run with: npm test
 
 import assert from 'node:assert/strict'
 import { getTuning, openStringMidi } from '../src/lib/theory/tunings'
@@ -19,8 +19,7 @@ const midi = openStringMidi(standard)
 {
   // A note a semitone BELOW an open string must never wrap to fret 11.
   // F2 (octave 3, pc 5) is above the open low E (40) but below the open A
-  // string (45). The old modulo math offered the A string at fret 8; the real
-  // answer is the low E at fret 1.
+  // string (45), so the only answer is the low E at fret 1.
   const pos = findStringAndFret(5, 3, standard)
   assert.ok(pos)
   assert.equal(pos.string, 0, 'F2 belongs on the low E')
@@ -44,7 +43,7 @@ const midi = openStringMidi(standard)
 }
 
 {
-  // Fret 12 must be representable at all (modulo math capped at 11).
+  // Fret 12 must be representable, not capped at 11.
   // A3 = MIDI 57 -> A string (45) = fret 12 exactly.
   const pos = findStringAndFret(9, 4, standard, { lastString: 1 })
   assert.ok(pos)

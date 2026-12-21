@@ -15,11 +15,6 @@ const BAR_OPTIONS = [8, 12, 16, 24, 32]
 const BEATS_PER_BAR = 4
 const BEAT_WIDTH = 36 // pixels per beat
 
-/** Format fret numbers for tab: 0 = open, numbered frets for pressed notes */
-function formatFret(fret: number): string {
-  return String(fret)
-}
-
 export default function SoloGenerator({ root, scaleId, tuningId, useFlats }: Props) {
   const scale = useMemo(() => getScale(scaleId), [scaleId])
   const tuning = useMemo(() => getTuning(tuningId), [tuningId])
@@ -37,16 +32,15 @@ export default function SoloGenerator({ root, scaleId, tuningId, useFlats }: Pro
     updateState,
   } = useSoloGenerator(root, scale, tuning)
 
-  // Build tab rendering data
+  // Per-string rendering data for the grid view.
   const tabData = useMemo(() => {
     if (!generatedSolo) return null
 
-    const strings = tuning.strings.slice().reverse() // high E (top) first for display
+    const strings = tuning.strings.slice().reverse() // high E (top) first
     const totalBars = generatedSolo.bars
 
-    // For each string, get all notes
     const stringData = strings.map((open, displayIdx) => {
-      const stringIdx = strings.length - 1 - displayIdx // map back to tuning index
+      const stringIdx = strings.length - 1 - displayIdx
       const stringNotes = generatedSolo.notes.filter((n) => n.string === stringIdx)
       const stringNoteName = noteName(open, useFlats).toUpperCase()
 
@@ -58,7 +52,7 @@ export default function SoloGenerator({ root, scaleId, tuningId, useFlats }: Pro
           time: n.delay, // start time in beats
           duration: n.duration,
           isRoot: n.semitone === root,
-          display: formatFret(n.fret),
+          display: String(n.fret),
         })),
       }
     })

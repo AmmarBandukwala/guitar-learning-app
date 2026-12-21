@@ -5,7 +5,7 @@ interface Props {
   model: FretboardModel
   handed: Handed
   useFlats: boolean
-  muteNonScale: boolean
+  hideNonScale: boolean
   soundEnabled: boolean
   onPlay?: (semitone: number) => void
 }
@@ -30,7 +30,7 @@ export default function Fretboard({
   model,
   handed,
   useFlats,
-  muteNonScale,
+  hideNonScale,
   soundEnabled,
   onPlay,
 }: Props) {
@@ -61,7 +61,7 @@ export default function Fretboard({
 
   const columnIndex = new Map(columns.map((f, c) => [f, c]))
 
-  const r = Math.min(cellW, stringH) / 2 - 3
+  const dotRadius = Math.min(cellW, stringH) / 2 - 3
 
   const inlays = columns
     .map((f, c) => ({ f, c }))
@@ -110,23 +110,26 @@ export default function Fretboard({
         return <circle key={`inlay-${f}`} cx={x} cy={boardTop + boardH / 2} r={5} fill={COLORS.inlay} />
       })}
 
-      {/* Strings */}
-      {Array.from({ length: rows }, (_, i) => (
-        <line
-          key={`string-${i}`}
-          x1={sidePad}
-          y1={boardTop + i * stringH + stringH / 2}
-          x2={sidePad + boardW}
-          y2={boardTop + i * stringH + stringH / 2}
-          stroke={COLORS.string}
-          strokeWidth={1 + i * 0.12}
-        />
-      ))}
+      {/* Strings: thicker lines for the lower (thicker) strings. */}
+      {Array.from({ length: rows }, (_, i) => {
+        const stringIdx = isLeft ? i : rows - 1 - i
+        return (
+          <line
+            key={`string-${i}`}
+            x1={sidePad}
+            y1={boardTop + i * stringH + stringH / 2}
+            x2={sidePad + boardW}
+            y2={boardTop + i * stringH + stringH / 2}
+            stroke={COLORS.string}
+            strokeWidth={1 + (rows - 1 - stringIdx) * 0.12}
+          />
+        )
+      })}
 
-      {/* Frets */}
+      {/* Frets: the thick nut only exists when the window starts at fret 0. */}
       {Array.from({ length: columns.length + 1 }, (_, k) => {
         const x = isLeft ? sidePad + boardW - k * cellW : sidePad + k * cellW
-        const isNut = k === 0
+        const isNut = k === 0 && columns[0] === 0
         return (
           <line
             key={`fret-${k}`}
@@ -172,7 +175,7 @@ export default function Fretboard({
 
       {/* Notes */}
       {notes.map((n) => {
-        const visible = n.inScale || !muteNonScale
+        const visible = n.inScale || !hideNonScale
         if (!visible) return null
         const c = columnIndex.get(n.fret)
         if (c === undefined) return null
@@ -196,14 +199,14 @@ export default function Fretboard({
               soundEnabled && onPlay ? () => onPlay(n.semitone) : undefined
             }
           >
-            <circle cx={x} cy={y} r={r} fill={fill} />
-            {isOpen && <circle cx={x} cy={y} r={r + 3} fill="none" stroke={fill} strokeWidth={1.5} />}
+            <circle cx={x} cy={y} r={dotRadius} fill={fill} />
+            {isOpen && <circle cx={x} cy={y} r={dotRadius + 3} fill="none" stroke={fill} strokeWidth={1.5} />}
             <text
               x={x}
               y={y + (twoChars ? 3.5 : 4.5)}
               textAnchor="middle"
               className="fb-note-text"
-              fontSize={twoChars ? r * 0.95 : r * 1.1}
+              fontSize={twoChars ? dotRadius * 0.95 : dotRadius * 1.1}
               fill={textColor}
             >
               {n.name}

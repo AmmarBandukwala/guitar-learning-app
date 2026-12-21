@@ -114,8 +114,7 @@ const standard = getTuning('standard')
 }
 
 {
-  // A solo should use the neck, not one string. This is what regressed when
-  // the score over-rewarded "same string as last note".
+  // A solo should use the neck, not one string.
   const scale = getScale('minor-pentatonic')
   const tuning = getTuning('standard')
   let sawSpread = false
@@ -128,8 +127,8 @@ const standard = getTuning('standard')
 }
 
 {
-  // Adjacent fret numbers must stay parseable. Fret 12 followed closely by
-  // fret 10 used to render as "1210", which cannot be read unambiguously.
+  // Adjacent fret numbers must stay parseable: two-digit values need a
+  // separator column between them, never "1210".
   const tab = renderTab(
     [
       { semitone: 4, octave: 4, string: 2, fret: 12, duration: 0.25, delay: 0 },

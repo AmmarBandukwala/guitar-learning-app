@@ -155,14 +155,13 @@ function weightedRandom<T>(items: { value: T; weight: number }[]): T {
 function selectScaleDegree(
   intervals: number[],
   preferredDegrees: number[],
-  scaleDegreeIndex: number[],
+  degrees: number[],
   lastDegree?: number,
   passingToneChance = 0,
 ): { semitone: number; isPassing: boolean } {
-  // Check for passing tone (chromatic approach note)
+  // Occasionally insert a chromatic approach note next to the previous one.
   if (Math.random() < passingToneChance && lastDegree !== undefined) {
     const lastSemitone = intervals[lastDegree]
-    // Approach from above or below
     const direction = Math.random() < 0.5 ? 1 : -1
     return {
       semitone: ((lastSemitone + direction + 12) % 12),
@@ -170,17 +169,14 @@ function selectScaleDegree(
     }
   }
 
-  // Weight selection by preference
-  const weights = scaleDegreeIndex.map((deg) => {
+  // Earlier entries of `preferredDegrees` are weighted more heavily.
+  const weighted = degrees.map((deg) => {
     const prefIndex = preferredDegrees.indexOf(deg)
-    if (prefIndex === -1) return 0.5
-    return 3 - prefIndex * 0.3
+    return {
+      value: deg,
+      weight: prefIndex === -1 ? 0.5 : 3 - prefIndex * 0.3,
+    }
   })
-
-  const weighted = scaleDegreeIndex.map((deg, i) => ({
-    value: deg,
-    weight: weights[i],
-  }))
 
   const degree = weightedRandom(weighted)
   return { semitone: intervals[degree], isPassing: false }
@@ -228,7 +224,7 @@ export function findStringAndFret(
     // Guitarists stay in a fret *position* and move across adjacent strings,
     // rather than staying on one string. So weight hand movement up/down the
     // neck most, then a small string hop, then a mild preference for lower
-    // positions. Without this the solver parks every note on a single string.
+    // positions; otherwise every note would park on a single string.
     const fretMove = lastFret !== undefined ? Math.abs(fret - lastFret) : 0
     const stringMove = lastString !== undefined ? Math.abs(stringIdx - lastString) : 0
     const score = fretMove * 1.0 + stringMove * 0.35 + fret * 0.05
@@ -238,8 +234,8 @@ export function findStringAndFret(
     }
   }
 
-  // `targetMidi` is built from `pc` in 0..11, so its octave is exactly the
-  // octave we were asked for; returning it keeps tab and audio in lockstep.
+  // `targetMidi` is built from a pitch class in 0..11, so its octave is the
+  // one we were asked for.
   return best ? { string: best.string, fret: best.fret, octave: targetOctave } : null
 }
 
@@ -370,12 +366,12 @@ export function generateSolo(
   beatsPerBar: number = 4,
 ): GeneratedSolo {
   const intervals = scale.intervals
-  const scaleDegreeIndex = intervals.map((_, i) => i)
+  const allDegrees = intervals.map((_, i) => i)
 
-  // Apply pentatonic bias: reduce full scale to 5-note core
+  // Pentatonic-leaning genres use only the first 5 degrees of the scale.
   const effectiveDegrees = genre.pentatonicBias
-    ? scaleDegreeIndex.filter((_, i) => i < 5) // first 5 degrees
-    : scaleDegreeIndex
+    ? allDegrees.slice(0, 5)
+    : allDegrees
 
   const phraseStructure = generatePhraseStructure(totalBars)
 
@@ -384,8 +380,6 @@ export function generateSolo(
 
   for (const phraseBars of phraseStructure) {
     const phraseBeats = phraseBars * beatsPerBar
-
-    // Generate notes for this phrase
     const targetNotes =
       Math.floor(
         Math.random() * (genre.notesPerBar[1] - genre.notesPerBar[0] + 1) +
@@ -397,12 +391,10 @@ export function generateSolo(
     let lastString: number | undefined
     let lastFret: number | undefined
 
-    // Determine the octave range for this phrase
-    // Alternate between mid and high register for variety
+    // Alternate between mid and high register across phrases for variety.
     const baseOctave = 4 + Math.floor(Math.random() * 2) // octave 4 or 5
 
     while (phraseBeat < phraseBeats && notes.filter((n) => n.delay >= currentBeat).length < targetNotes) {
-      // Select duration
       const rawDuration = weightedRandom(
         genre.durations.map((d) => ({ value: d.beats, weight: d.weight })),
       )
@@ -414,11 +406,11 @@ export function generateSolo(
       if (remaining <= 0 || rawDuration > remaining + 0.5) break
       const duration = Math.min(rawDuration, remaining)
 
-      // Check for repeated note (hammer-on style)
       let semitone: number
       let octave: number
 
       if (lastDegree !== undefined && Math.random() < genre.repeatChance) {
+        // Hammer-on style: repeat the previous note.
         semitone = intervals[lastDegree]
         octave = baseOctave
       } else {
@@ -432,23 +424,21 @@ export function generateSolo(
         semitone = selection.semitone
         octave = baseOctave + (Math.random() < 0.2 ? 1 : 0) // occasional octave jump
         if (!selection.isPassing) {
-          // Find which degree this is
           const degreeIdx = intervals.indexOf(semitone)
           if (degreeIdx !== -1) lastDegree = degreeIdx
         }
       }
 
-      // Resolve to absolute semitone for string/fret calculation
+      // Scale degrees are offsets from the root; resolve to an absolute class.
       const absoluteSemitone = ((root + semitone) % 12 + 12) % 12
 
-      // Find string and fret. A register can sit above the neck (octave 5+
-      // lands past fret 12 on the treble strings), so fall back to the
-      // neighbouring octaves before giving up on the note entirely.
-      const opts = { lastString, lastFret, maxFret: 12 }
+      // A register can sit above the neck (octave 5+ lands past fret 12 on
+      // the treble strings), so try neighbouring octaves before giving up.
+      const placement = { lastString, lastFret, maxFret: 12 }
       const position =
-        findStringAndFret(absoluteSemitone, octave, tuning, opts) ??
-        findStringAndFret(absoluteSemitone, octave - 1, tuning, opts) ??
-        findStringAndFret(absoluteSemitone, octave + 1, tuning, opts)
+        findStringAndFret(absoluteSemitone, octave, tuning, placement) ??
+        findStringAndFret(absoluteSemitone, octave - 1, tuning, placement) ??
+        findStringAndFret(absoluteSemitone, octave + 1, tuning, placement)
 
       // Always consume the beat, otherwise an unplaceable note would spin this
       // loop forever without advancing `phraseBeat`.
